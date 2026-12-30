@@ -114,14 +114,35 @@ struct Panel: View {
     }
 }
 
+/// O interruptor do logótipo, em versão de uma só cor: o macOS adapta-o à barra clara ou escura.
+func menuBarIcon() -> NSImage {
+    let image = NSImage(size: NSSize(width: 24, height: 14), flipped: false) { _ in
+        NSColor.black.setFill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 24, height: 14), xRadius: 7, yRadius: 7).fill()
+        // Botão à direita, recortado da pista.
+        NSGraphicsContext.current?.compositingOperation = .destinationOut
+        NSBezierPath(ovalIn: NSRect(x: 11, y: 1.5, width: 11, height: 11)).fill()
+        NSGraphicsContext.current?.compositingOperation = .sourceOver
+        let bolt = NSBezierPath()
+        bolt.move(to: NSPoint(x: 17.6, y: 11.6))
+        for (x, y) in [(13.6, 6.2), (16.2, 6.2), (15.4, 2.4), (19.4, 7.8), (16.8, 7.8)] { bolt.line(to: NSPoint(x: x, y: y)) }
+        bolt.close()
+        bolt.fill()
+        return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = "Comuta"
+    return image
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     let popover = NSPopover()
     var statusItem: NSStatusItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "Comuta")
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.image = menuBarIcon()
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
         let host = NSHostingController(rootView: Panel(model: model))
@@ -171,6 +192,15 @@ func selfCheck(_ path: String) {
 @main
 struct Main {
     static func main() {
+        // Desenha o ícone da barra, ampliado, para o verificar.
+        if let i = CommandLine.arguments.firstIndex(of: "--menu-icon"), CommandLine.arguments.count > i + 1 {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 240, pixelsHigh: 140, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            menuBarIcon().draw(in: NSRect(x: 0, y: 0, width: 240, height: 140))
+            try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--check"), CommandLine.arguments.count > i + 1 {
             selfCheck(CommandLine.arguments[i + 1])
             return
