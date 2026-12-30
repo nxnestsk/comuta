@@ -131,6 +131,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.reload()
     }
 
+    // Clique no ícone da Dock.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !popover.isShown { toggle() }
+        return false
+    }
+
     @objc func toggle() {
         guard let button = statusItem.button else { return }
         if popover.isShown { popover.performClose(nil); return }
@@ -172,7 +178,11 @@ struct Main {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.setActivationPolicy(.accessory)
+        // Define o ícone da Dock diretamente, sem depender da cache do macOS.
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let icon = NSImage(contentsOf: url) {
+            app.applicationIconImage = icon
+        }
+        app.setActivationPolicy(.regular)
         app.run()
     }
 }

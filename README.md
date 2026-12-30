@@ -36,7 +36,7 @@ cp -R Comuta.app /Applications/
 open /Applications/Comuta.app
 ```
 
-A app aparece na barra de menus, com um ícone de raio. Não tem janela nem ícone na Dock.
+A app aparece na barra de menus, com um ícone de raio, e na Dock, com um ícone amarelo. Clicar no ícone da Dock abre o painel.
 
 Para atualizar: **Sair** na app, `git pull`, `./build.sh` e copiar de novo para Aplicações.
 
@@ -90,6 +90,7 @@ Sources/Switches.swift   interruptores incluídos e personalizados
 build.sh                 compila e cria Comuta.app
 Package.swift            para abrir o projeto no Xcode
 assets/                  capturas de ecrã
+AppIcon.icns             ícone da app
 ```
 
 Para acrescentar um interruptor no código, junta um `Item` à lista em `builtInItems()`.
