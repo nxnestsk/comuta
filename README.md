@@ -43,9 +43,9 @@ O separador **Sistema** mostra processador, memória, disco, rede e bateria, e p
 
 | Atalho | O que faz |
 |---|---|
-| ⌃⌥⌘P | Abre o painel |
-| ⌃⌥⌘M | Silencia ou liga o microfone |
-| ⌃⌥⌘V | Abre o que copiaste |
+| ⌃⌥P | Abre o painel |
+| ⌃⌥M | Silencia ou liga o microfone |
+| ⌃⌥V | Abre o que copiaste |
 
 Com o microfone silenciado, aparece um microfone riscado junto ao ícone na barra de menus.
 
