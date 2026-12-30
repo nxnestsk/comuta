@@ -1,0 +1,4 @@
+Comuta.app/
+.build/
+.swiftpm/
+.DS_Store
