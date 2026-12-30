@@ -62,7 +62,7 @@ cp -R Comuta.app /Applications/
 open /Applications/Comuta.app
 ```
 
-A app aparece na barra de menus, com um pequeno interruptor com um raio, e na Dock, com um ícone amarelo. Clicar no ícone da Dock abre o painel.
+A app aparece na barra de menus, com um pequeno interruptor, e na Dock, com um ícone branco. Clicar no ícone da Dock abre o painel.
 
 Para atualizar: **Sair** na app, `git pull`, `./build.sh` e copiar de novo para Aplicações.
 

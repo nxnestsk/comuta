@@ -266,11 +266,6 @@ func menuBarIcon(micOff: Bool = false) -> NSImage {
         NSGraphicsContext.current?.compositingOperation = .destinationOut
         NSBezierPath(ovalIn: NSRect(x: 11, y: 1.5, width: 11, height: 11)).fill()
         NSGraphicsContext.current?.compositingOperation = .sourceOver
-        let bolt = NSBezierPath()
-        bolt.move(to: NSPoint(x: 17.6, y: 11.6))
-        for (x, y) in [(13.6, 6.2), (16.2, 6.2), (15.4, 2.4), (19.4, 7.8), (16.8, 7.8)] { bolt.line(to: NSPoint(x: x, y: y)) }
-        bolt.close()
-        bolt.fill()
         return true
     }
     image.isTemplate = true
