@@ -19,6 +19,9 @@ Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que 
 | Esconder a Dock | Interruptor | Liga a ocultação automática | AppleScript (System Events) |
 | Mostrar ficheiros ocultos | Interruptor | Mostra os ficheiros ocultos no Finder | `defaults` + reinício do Finder |
 | Capturar uma área ou janela | Botão | Copia a captura para a área de transferência | `screencapture` |
+| Copiar texto de uma imagem | Botão | Selecionas uma área do ecrã e o texto fica copiado | Vision, no próprio Mac |
+| Retirar a formatação copiada | Botão | Deixa só o texto simples | AppKit |
+| Ejetar discos externos | Botão | Ejeta discos externos e imagens de disco | AppKit |
 | Proteção de ecrã | Botão | Inicia a proteção de ecrã | `ScreenSaverEngine` |
 | Desligar o ecrã | Botão | Apaga o ecrã | `pmset displaysleepnow` |
 | Limpar o ecrã | Botão | Ecrã preto para limpar; sai com um clique ou Esc | Janela AppKit |
@@ -28,12 +31,23 @@ Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que 
 
 O separador **Copiados** guarda os últimos 50 textos que copiaste, com pesquisa. Clica num para o copiar de novo.
 
-- Fica **só em memória**: nada vai para o disco e apaga-se ao sair da app.
+- O histórico fica **só em memória** e apaga-se ao sair da app.
+- Os textos **fixados** com o alfinete são gravados em `~/Library/Application Support/Comuta/fixados.json`, sem cifra. Não fixes palavras-passe.
 - Ignora o que os gestores de palavras-passe marcam como confidencial. O que não vier marcado é guardado, por isso podes desligar em **Guardar o que copio** ou carregar em **Limpar**.
 
 ### Monitor do sistema
 
 O separador **Sistema** mostra processador, memória, disco, rede e bateria, e pode pôr o processador ou a memória na barra de menus.
+
+## Atalhos e avisos
+
+| Atalho | O que faz |
+|---|---|
+| ⌃⌥⌘P | Abre o painel |
+| ⌃⌥⌘M | Silencia ou liga o microfone |
+| ⌃⌥⌘V | Abre o que copiaste |
+
+Com o microfone silenciado, aparece um microfone riscado junto ao ícone na barra de menus.
 
 ## Instalação
 
@@ -103,6 +117,8 @@ Sources/App.swift        painel, barra de menus e preferências
 Sources/Switches.swift   interruptores incluídos e personalizados
 Sources/Clipboard.swift  histórico da área de transferência
 Sources/Monitor.swift    leituras do sistema
+Sources/Tools.swift      microfone, texto de imagens, formatação e discos
+Sources/Shortcuts.swift  atalhos de teclado
 build.sh                 compila e cria Comuta.app
 Package.swift            para abrir o projeto no Xcode
 assets/                  capturas de ecrã

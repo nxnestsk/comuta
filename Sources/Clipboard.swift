@@ -1,8 +1,13 @@
 import AppKit
 
-/// Histórico dos textos copiados. Fica só em memória: desaparece quando a app fecha.
+/// Histórico dos textos copiados. Fica em memória e desaparece quando a app fecha;
+/// só os textos fixados são gravados no disco.
 final class ClipboardHistory: ObservableObject {
     @Published private(set) var entries: [String] = []
+    @Published private(set) var pinned: [String] = []
+    private let file: URL
+    static let pinnedURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Comuta/fixados.json")
     @Published var enabled = UserDefaults.standard.object(forKey: "clipboard") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "clipboard")
@@ -17,8 +22,10 @@ final class ClipboardHistory: ObservableObject {
     private var lastChange: Int
     private var timer: Timer?
 
-    init(board: NSPasteboard = .general) {
+    init(board: NSPasteboard = .general, file: URL = ClipboardHistory.pinnedURL) {
         self.board = board
+        self.file = file
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String].self, from: data) { pinned = saved }
         lastChange = board.changeCount
     }
 
@@ -34,7 +41,7 @@ final class ClipboardHistory: ObservableObject {
         guard !types.contains(where: Self.privateTypes.contains),
               let text = board.string(forType: .string),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              text.count <= 20_000 else { return }
+              text.count <= 20_000, !pinned.contains(text) else { return }
         entries.removeAll { $0 == text }
         entries.insert(text, at: 0)
         if entries.count > 50 { entries.removeLast(entries.count - 50) }
@@ -48,4 +55,24 @@ final class ClipboardHistory: ObservableObject {
 
     func remove(_ text: String) { entries.removeAll { $0 == text } }
     func clear() { entries = [] }
+
+    func pin(_ text: String) {
+        entries.removeAll { $0 == text }
+        guard !pinned.contains(text) else { return }
+        pinned.append(text)
+        save()
+    }
+
+    func unpin(_ text: String) {
+        pinned.removeAll { $0 == text }
+        entries.insert(text, at: 0)
+        save()
+    }
+
+    /// Só o próprio utilizador pode ler o ficheiro.
+    private func save() {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(pinned).write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
 }

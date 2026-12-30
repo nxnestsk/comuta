@@ -182,6 +182,16 @@ func builtInItems() -> [Item] {
              apply: { _ in capture(["-i", "-c"]) }),
         Item(id: "shot-window", title: "Capturar uma janela", icon: "macwindow",
              apply: { _ in capture(["-i", "-W", "-c"]) }),
+        Item(id: "ocr", title: "Copiar texto de uma imagem", icon: "text.viewfinder",
+             apply: { _ in copyTextFromScreen() }),
+        Item(id: "plain", title: "Retirar a formatação copiada", icon: "textformat",
+             apply: { _ in
+                 let ok = DispatchQueue.main.sync { stripFormatting(.general) }
+                 notify(ok ? "Sem formatação" : "Não há texto copiado")
+                 return nil
+             }),
+        Item(id: "eject", title: "Ejetar discos externos", icon: "eject.fill",
+             apply: { _ in ejectAll() }),
         Item(id: "saver", title: "Proteção de ecrã", icon: "sparkles.tv",
              apply: { _ in failure(run("/usr/bin/open", ["-a", "ScreenSaverEngine"])) }),
         Item(id: "sleep", title: "Desligar o ecrã", icon: "display",

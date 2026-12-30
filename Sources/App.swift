@@ -8,6 +8,7 @@ final class Model: ObservableObject {
     @Published var hidden = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? [])
     @Published var editing = false
     @Published var message: String?
+    @Published var notice: String?
     @Published var atLogin = false
     @Published var tab = 0
     @Published var search = ""
@@ -95,6 +96,9 @@ struct Panel: View {
             case 2: MonitorView(model: model, monitor: model.monitor)
             default: ForEach(model.visible) { row($0) }
             }
+            if let n = model.notice {
+                Text(n).font(.caption).foregroundColor(.secondary).padding(.vertical, 6)
+            }
             if let m = model.message {
                 Text(m).font(.caption).foregroundColor(.red)
                     .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
@@ -105,6 +109,10 @@ struct Panel: View {
                     .padding(.bottom, 6)
                 Button("Editar interruptores personalizados…") { model.editCustom() }
                     .padding(.bottom, 6)
+                ForEach(Shortcuts.list, id: \.keys) { s in
+                    Text("\(s.keys)  \(s.what)").font(.caption).foregroundColor(.secondary)
+                }
+                .padding(.bottom, 2)
             }
             HStack {
                 if model.tab == 0 {
@@ -158,46 +166,55 @@ struct ClipboardView: View {
     @ObservedObject var model: Model
     @ObservedObject var clipboard: ClipboardHistory
 
-    var found: [String] {
-        model.search.isEmpty ? clipboard.entries : clipboard.entries.filter { $0.localizedCaseInsensitiveContains(model.search) }
+    func matching(_ list: [String]) -> [String] {
+        model.search.isEmpty ? list : list.filter { $0.localizedCaseInsensitiveContains(model.search) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Guardar o que copio", isOn: $clipboard.enabled)
-            if clipboard.enabled {
-                TextField("Procurar", text: $model.search).textFieldStyle(.roundedBorder)
-                if found.isEmpty {
-                    Text(clipboard.entries.isEmpty ? "Copia um texto e ele aparece aqui." : "Nada encontrado.")
-                        .font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, minHeight: 250)
-                } else {
-                    ScrollView {
-                        VStack(spacing: 4) {
-                            ForEach(found, id: \.self) { text in
-                                Button {
-                                    clipboard.copy(text)
-                                    NotificationCenter.default.post(name: .closePanel, object: nil)
-                                } label: {
-                                    Text(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-                                        .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(6)
-                                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.07)))
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu { Button("Tirar da lista") { clipboard.remove(text) } }
-                            }
-                        }
+            TextField("Procurar", text: $model.search).textFieldStyle(.roundedBorder)
+            let pinned = matching(clipboard.pinned), recent = matching(clipboard.entries)
+            if pinned.isEmpty && recent.isEmpty {
+                Text(!model.search.isEmpty ? "Nada encontrado." : clipboard.enabled ? "Copia um texto e ele aparece aqui." : "O histórico está desligado.")
+                    .font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, minHeight: 280)
+            } else {
+                ScrollView {
+                    VStack(spacing: 4) {
+                        ForEach(pinned, id: \.self) { entry($0, pinned: true) }
+                        ForEach(recent, id: \.self) { entry($0, pinned: false) }
                     }
-                    .frame(height: 250)
                 }
-                HStack {
-                    Text("Só em memória; apaga-se ao sair.").font(.caption).foregroundColor(.secondary)
-                    Spacer()
-                    Button("Limpar") { clipboard.clear() }.controlSize(.small).disabled(clipboard.entries.isEmpty)
-                }
+                .frame(height: 280)
+            }
+            HStack {
+                Text("Só os fixados ficam gravados no Mac.").font(.caption).foregroundColor(.secondary)
+                Spacer()
+                Button("Limpar") { clipboard.clear() }.controlSize(.small).disabled(clipboard.entries.isEmpty)
             }
         }
+    }
+
+    func entry(_ text: String, pinned: Bool) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                clipboard.copy(text)
+                NotificationCenter.default.post(name: .closePanel, object: nil)
+            } label: {
+                Text(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button { pinned ? clipboard.unpin(text) : clipboard.pin(text) } label: {
+                Image(systemName: pinned ? "pin.fill" : "pin").foregroundColor(pinned ? .accentColor : .secondary)
+            }
+            .buttonStyle(.plain)
+            .help(pinned ? "Desafixar" : "Fixar (fica gravado no Mac)")
+        }
+        .padding(6)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(pinned ? 0.12 : 0.07)))
+        .contextMenu { if !pinned { Button("Tirar da lista") { clipboard.remove(text) } } }
     }
 }
 
@@ -241,7 +258,7 @@ struct MonitorView: View {
 }
 
 /// O interruptor do logótipo, em versão de uma só cor: o macOS adapta-o à barra clara ou escura.
-func menuBarIcon() -> NSImage {
+func menuBarIcon(micOff: Bool = false) -> NSImage {
     let image = NSImage(size: NSSize(width: 24, height: 14), flipped: false) { _ in
         NSColor.black.setFill()
         NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 24, height: 14), xRadius: 7, yRadius: 7).fill()
@@ -258,7 +275,18 @@ func menuBarIcon() -> NSImage {
     }
     image.isTemplate = true
     image.accessibilityDescription = "Comuta"
-    return image
+    guard micOff else { return image }
+    // Microfone riscado ao lado do interruptor.
+    let symbol = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: nil)!
+        .withSymbolConfiguration(.init(pointSize: 12, weight: .semibold))!
+    let both = NSImage(size: NSSize(width: 28 + symbol.size.width, height: max(14, symbol.size.height)), flipped: false) { rect in
+        image.draw(in: NSRect(x: 0, y: (rect.height - 14) / 2, width: 24, height: 14))
+        symbol.draw(in: NSRect(x: 28, y: (rect.height - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height))
+        return true
+    }
+    both.isTemplate = true
+    both.accessibilityDescription = "Comuta: microfone silenciado"
+    return both
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -266,14 +294,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let popover = NSPopover()
     var statusItem: NSStatusItem!
     var timer: Timer?
+    private var micOff = false
+    private var flash: String?
 
     /// Só lê o sistema quando o separador está à vista ou há um valor na barra de menus.
     func tick() {
         let wanted = model.barMetric != "nada" || (popover.isShown && model.tab == 2)
         if wanted { model.monitor.read() }
+        updateBar()
+    }
+
+    func updateBar() {
+        let muted = micMuted()
+        if muted != micOff {
+            micOff = muted
+            statusItem.button?.image = menuBarIcon(micOff: muted)
+        }
         let value = model.barMetric == "cpu" ? model.monitor.cpu : model.monitor.memory
-        statusItem.button?.title = model.barMetric == "nada" ? "" : " \(Int((value * 100).rounded()))%"
-        statusItem.button?.imagePosition = model.barMetric == "nada" ? .imageOnly : .imageLeading
+        let title = flash.map { " \($0)" } ?? (model.barMetric == "nada" ? "" : " \(Int((value * 100).rounded()))%")
+        statusItem.button?.title = title
+        statusItem.button?.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+    }
+
+    func show(notice text: String) {
+        model.notice = text
+        if !popover.isShown { flash = text }
+        updateBar()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.model.notice == text else { return }
+            self.model.notice = nil
+            self.flash = nil
+            self.updateBar()
+        }
+    }
+
+    func toggleMic() {
+        guard let item = model.items.first(where: { $0.id == "mic" }) else { return }
+        let on = !micMuted()
+        model.apply(item, on)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            let now = micMuted()
+            self?.show(notice: now == on ? (now ? "Microfone silenciado" : "Microfone ligado") : "Não foi possível mudar o microfone")
+        }
+    }
+
+    func showCopied() {
+        model.tab = 1
+        if !popover.isShown { toggle() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -287,6 +354,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         model.reload()
         model.clipboard.start()
+        Shortcuts.register(panel: { [weak self] in self?.toggle() }, mic: { [weak self] in self?.toggleMic() },
+                           copied: { [weak self] in self?.showCopied() })
+        NotificationCenter.default.addObserver(forName: .notice, object: nil, queue: .main) { [weak self] n in
+            if let text = n.object as? String { self?.show(notice: text) }
+        }
         let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -326,11 +398,12 @@ func selfCheck(_ path: String) {
     if let i = CommandLine.arguments.firstIndex(of: "--tab"), CommandLine.arguments.count > i + 1 {
         model.tab = Int(CommandLine.arguments[i + 1]) ?? 0
         let board = NSPasteboard.withUniqueName()
-        let demo = ClipboardHistory(board: board)
+        let demo = ClipboardHistory(board: board, file: FileManager.default.temporaryDirectory.appendingPathComponent("comuta-demo-\(UUID().uuidString).json"))
         if model.tab == 1 {
             for text in ["https://github.com/nxnestsk/comuta", "Reunião na quinta às 10h", "brew install gh"] {
                 board.clearContents(); board.setString(text, forType: .string); demo.check()
             }
+            demo.pin("https://github.com/nxnestsk/comuta")
             board.releaseGlobally()
             model.demoClipboard = demo
         }
@@ -352,7 +425,9 @@ func selfCheck(_ path: String) {
 /// Verifica o histórico numa área de transferência à parte (não toca na tua) e as leituras do sistema.
 func runTests() -> Bool {
     let board = NSPasteboard.withUniqueName()
-    let history = ClipboardHistory(board: board)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("comuta-teste-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let history = ClipboardHistory(board: board, file: file)
     history.enabled = true
     func put(_ text: String, extra: String? = nil) {
         board.clearContents()
@@ -371,6 +446,28 @@ func runTests() -> Bool {
     checks.append(("limita a 50", history.entries.count == 50))
     history.clear()
     checks.append(("limpar esvazia", history.entries.isEmpty))
+    put("fixo")
+    history.pin("fixo")
+    put("fixo")
+    checks.append(("fixar tira do histórico e não duplica", history.pinned == ["fixo"] && history.entries.isEmpty))
+    let permissions = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.posixPermissions] as? Int
+    checks.append(("fixados sobrevivem e só o dono os lê", ClipboardHistory(board: board, file: file).pinned == ["fixo"] && permissions == 0o600))
+
+    board.clearContents()
+    board.setString("negrito", forType: .string)
+    board.setData(Data("{\\rtf1 negrito}".utf8), forType: .rtf)
+    checks.append(("retira a formatação", stripFormatting(board) && board.data(forType: .rtf) == nil && board.string(forType: .string) == "negrito"))
+
+    // Desenha uma frase e volta a lê-la.
+    let picture = NSImage(size: NSSize(width: 600, height: 100), flipped: false) { rect in
+        NSColor.white.setFill(); rect.fill()
+        ("Reunião amanhã às dez" as NSString).draw(at: NSPoint(x: 20, y: 30),
+            withAttributes: [.font: NSFont.systemFont(ofSize: 36), .foregroundColor: NSColor.black])
+        return true
+    }
+    let read = recognizeText(picture.cgImage(forProposedRect: nil, context: nil, hints: nil)!)
+    checks.append(("lê texto de uma imagem: \(read)", read.contains("amanhã")))
+    checks.append(("não considera o disco interno para ejetar", !externalVolumes().map(\.path).contains("/")))
     board.releaseGlobally()
 
     let monitor = Monitor()
