@@ -21,5 +21,8 @@ cat > $APP/Info.plist <<'PLIST'
 </dict></plist>
 PLIST
 mkdir -p $APP/Resources && cp AppIcon.icns $APP/Resources/
-codesign --force --sign - Comuta.app
+# Com um certificado local estável, o macOS mantém as permissões entre compilações.
+# Sem ele, usa uma assinatura anónima.
+ID=$(security find-identity -p codesigning | awk '/"Assinatura local \(Comuta e Ilha\)"/ {print $2; exit}')
+codesign --force --sign "${ID:--}" Comuta.app
 echo "Pronto: $PWD/Comuta.app"

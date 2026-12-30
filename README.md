@@ -14,14 +14,26 @@ Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que 
 |---|---|---|---|
 | Esconder ícones da secretária | Interruptor | Limpa a secretária | `defaults` + reinício do Finder |
 | Modo escuro | Interruptor | Alterna o aspeto do sistema | AppleScript (System Events) |
-| Manter acordado | Interruptor | Impede que o ecrã adormeça enquanto a app está aberta | IOKit (power assertion) |
+| Manter acordado | Interruptor | Impede que o ecrã adormeça, até desligares ou durante 30 min, 1 h ou 2 h | IOKit (power assertion) |
 | Silenciar microfone | Interruptor | Põe o volume de entrada a zero e repõe-no depois | AppleScript |
 | Esconder a Dock | Interruptor | Liga a ocultação automática | AppleScript (System Events) |
 | Mostrar ficheiros ocultos | Interruptor | Mostra os ficheiros ocultos no Finder | `defaults` + reinício do Finder |
+| Capturar uma área ou janela | Botão | Copia a captura para a área de transferência | `screencapture` |
 | Proteção de ecrã | Botão | Inicia a proteção de ecrã | `ScreenSaverEngine` |
 | Desligar o ecrã | Botão | Apaga o ecrã | `pmset displaysleepnow` |
 | Limpar o ecrã | Botão | Ecrã preto para limpar; sai com um clique ou Esc | Janela AppKit |
 | Esvaziar o lixo | Botão | Apaga definitivamente, depois de confirmar | AppleScript (Finder) |
+
+### Área de transferência
+
+O separador **Copiados** guarda os últimos 50 textos que copiaste, com pesquisa. Clica num para o copiar de novo.
+
+- Fica **só em memória**: nada vai para o disco e apaga-se ao sair da app.
+- Ignora o que os gestores de palavras-passe marcam como confidencial. O que não vier marcado é guardado, por isso podes desligar em **Guardar o que copio** ou carregar em **Limpar**.
+
+### Monitor do sistema
+
+O separador **Sistema** mostra processador, memória, disco, rede e bateria, e pode pôr o processador ou a memória na barra de menus.
 
 ## Instalação
 
@@ -78,7 +90,9 @@ Com `desligar` e `estado` é um interruptor; caso contrário é um botão.
 
 ## Permissões
 
-Na primeira utilização do modo escuro, da Dock ou do lixo, o macOS pede autorização para a Comuta controlar o System Events ou o Finder. Se recusares, podes mudar em **Definições do Sistema → Privacidade e Segurança → Automação**. Como a app tem uma assinatura local, o pedido pode repetir-se depois de recompilar.
+Na primeira utilização do modo escuro, da Dock ou do lixo, o macOS pede autorização para a Comuta controlar o System Events ou o Finder. Se recusares, podes mudar em **Definições do Sistema → Privacidade e Segurança → Automação**. Com a assinatura anónima, o pedido repete-se depois de cada compilação. Para manter as permissões, cria no Acesso a Porta-chaves um certificado de assinatura de código chamado `Assinatura local (Comuta e Ilha)`; o `build.sh` usa-o se existir.
+
+As capturas pedem a autorização **Gravação de Ecrã** na primeira utilização.
 
 A app não faz pedidos de rede nem recolhe dados. Os comandos personalizados fazem o que tu lhes pedires.
 
@@ -87,6 +101,8 @@ A app não faz pedidos de rede nem recolhe dados. Os comandos personalizados faz
 ```
 Sources/App.swift        painel, barra de menus e preferências
 Sources/Switches.swift   interruptores incluídos e personalizados
+Sources/Clipboard.swift  histórico da área de transferência
+Sources/Monitor.swift    leituras do sistema
 build.sh                 compila e cria Comuta.app
 Package.swift            para abrir o projeto no Xcode
 assets/                  capturas de ecrã
@@ -124,9 +140,9 @@ gh repo create NOME --public --source=. --push
 
 ## Limites
 
-- Testada apenas a compilação, o arranque e o desenho do painel, em macOS 26 com Apple Silicon. Os interruptores ainda não foram verificados um a um.
+- Testada em macOS 26 com Apple Silicon. Os interruptores e as capturas ainda não foram verificados um a um.
 - Não inclui AirPods, Não Incomodar, Night Shift, bloqueio de teclado nem atalhos de teclado.
-- Não há testes automáticos.
+- `./Comuta.app/Contents/MacOS/Comuta --test` verifica o histórico, as leituras e o temporizador.
 
 ## Desinstalar
 

@@ -59,16 +59,51 @@ final class KeepAwake {
     static let shared = KeepAwake()
     private var assertion: IOPMAssertionID = 0
     private(set) var active = false
-    func set(_ on: Bool) -> String? {
-        if on && !active {
+    /// Hora a que se desliga sozinho; nil = até desligares.
+    private(set) var until: Date?
+    private var timeout: DispatchWorkItem?
+
+    func set(_ on: Bool, minutes: Int = 0) -> String? {
+        timeout?.cancel()
+        timeout = nil
+        until = nil
+        if !on {
+            if active { IOPMAssertionRelease(assertion); active = false }
+            return nil
+        }
+        if !active {
             let r = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                 IOPMAssertionLevel(kIOPMAssertionLevelOn), "Comuta: manter acordado" as CFString, &assertion)
             active = r == kIOReturnSuccess
-            return active ? nil : "Não foi possível impedir a suspensão."
+            if !active { return "Não foi possível impedir a suspensão." }
         }
-        if !on && active { IOPMAssertionRelease(assertion); active = false }
+        if minutes > 0 {
+            let work = DispatchWorkItem { [weak self] in
+                _ = self?.set(false)
+                NotificationCenter.default.post(name: .awakeEnded, object: nil)
+            }
+            timeout = work
+            until = Date().addingTimeInterval(Double(minutes * 60))
+            // Hora de relógio: o tempo passado com o Mac a dormir também conta.
+            DispatchQueue.main.asyncAfter(wallDeadline: .now() + Double(minutes * 60), execute: work)
+        }
         return nil
     }
+}
+
+extension Notification.Name {
+    static let awakeEnded = Notification.Name("comuta.awakeEnded")
+    static let closePanel = Notification.Name("comuta.closePanel")
+}
+
+// MARK: - Capturas de ecrã
+
+/// Captura para a área de transferência com a ferramenta do próprio macOS. Esc cancela.
+func capture(_ args: [String]) -> String? {
+    DispatchQueue.main.sync { NotificationCenter.default.post(name: .closePanel, object: nil) }
+    Thread.sleep(forTimeInterval: 0.35)   // deixa o painel desaparecer antes da captura
+    let r = run("/usr/sbin/screencapture", args)
+    return r.status == 0 || r.error.isEmpty ? nil : "Autoriza a Comuta em Privacidade e Segurança → Gravação de Ecrã."
 }
 
 // MARK: - Limpar ecrã
@@ -143,6 +178,10 @@ func builtInItems() -> [Item] {
         Item(id: "hidden", title: "Mostrar ficheiros ocultos", icon: "eye.fill",
              state: { readBool("AppleShowAllFiles", "com.apple.finder", default: false) },
              apply: { failure(writeFinder("AppleShowAllFiles", $0)) }),
+        Item(id: "shot-area", title: "Capturar uma área", icon: "camera.viewfinder",
+             apply: { _ in capture(["-i", "-c"]) }),
+        Item(id: "shot-window", title: "Capturar uma janela", icon: "macwindow",
+             apply: { _ in capture(["-i", "-W", "-c"]) }),
         Item(id: "saver", title: "Proteção de ecrã", icon: "sparkles.tv",
              apply: { _ in failure(run("/usr/bin/open", ["-a", "ScreenSaverEngine"])) }),
         Item(id: "sleep", title: "Desligar o ecrã", icon: "display",
