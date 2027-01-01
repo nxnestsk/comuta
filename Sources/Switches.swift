@@ -184,6 +184,17 @@ func builtInItems() -> [Item] {
              apply: { _ in capture(["-i", "-W", "-c"]) }),
         Item(id: "ocr", title: "Copiar texto de uma imagem", icon: "text.viewfinder",
              apply: { _ in copyTextFromScreen() }),
+        Item(id: "color", title: "Tirar uma cor do ecrã", icon: "eyedropper",
+             apply: { _ in pickColor(); return nil }),
+        Item(id: "others", title: "Esconder todas as apps", icon: "square.stack.3d.down.right",
+             apply: { _ in
+                 DispatchQueue.main.async {
+                     NotificationCenter.default.post(name: .closePanel, object: nil)
+                     let me = ProcessInfo.processInfo.processIdentifier
+                     for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != me { app.hide() }
+                 }
+                 return nil
+             }),
         Item(id: "plain", title: "Retirar a formatação copiada", icon: "textformat",
              apply: { _ in
                  let ok = DispatchQueue.main.sync { stripFormatting(.general) }

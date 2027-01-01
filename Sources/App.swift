@@ -12,6 +12,7 @@ final class Model: ObservableObject {
     @Published var atLogin = false
     @Published var tab = 0
     @Published var search = ""
+    @Published var showKeys = false
     @Published var awakeUntil: Date?
     @Published var barMetric = UserDefaults.standard.string(forKey: "barMetric") ?? "nada" {
         didSet { UserDefaults.standard.set(barMetric, forKey: "barMetric") }
@@ -80,183 +81,6 @@ final class Model: ObservableObject {
     }
 }
 
-struct Panel: View {
-    @ObservedObject var model: Model
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Picker("", selection: $model.tab) {
-                Text("Interruptores").tag(0)
-                Text("Copiados").tag(1)
-                Text("Sistema").tag(2)
-            }
-            .pickerStyle(.segmented).labelsHidden().padding(.bottom, 8)
-            switch model.tab {
-            case 1: ClipboardView(model: model, clipboard: model.demoClipboard ?? model.clipboard)
-            case 2: MonitorView(model: model, monitor: model.monitor)
-            default: ForEach(model.visible) { row($0) }
-            }
-            if let n = model.notice {
-                Text(n).font(.caption).foregroundColor(.secondary).padding(.vertical, 6)
-            }
-            if let m = model.message {
-                Text(m).font(.caption).foregroundColor(.red)
-                    .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
-            }
-            Divider().padding(.vertical, 6)
-            if model.editing {
-                Toggle("Abrir ao iniciar sessão", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
-                    .padding(.bottom, 6)
-                Button("Editar interruptores personalizados…") { model.editCustom() }
-                    .padding(.bottom, 6)
-                ForEach(Shortcuts.list, id: \.keys) { s in
-                    Text("\(s.keys)  \(s.what)").font(.caption).foregroundColor(.secondary)
-                }
-                .padding(.bottom, 2)
-            }
-            HStack {
-                if model.tab == 0 {
-                    Button(model.editing ? "Concluído" : "Personalizar") {
-                        model.editing.toggle()
-                        if !model.editing { model.reload() }
-                    }
-                }
-                Spacer()
-                Button("Sair") { NSApp.terminate(nil) }
-            }
-        }
-        .padding(12)
-        .frame(width: 340)
-    }
-
-    func row(_ item: Item) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: item.icon).frame(width: 22)
-            Text(item.title)
-            Spacer()
-            if model.editing {
-                Toggle("", isOn: Binding(get: { !model.hidden.contains(item.id) }, set: { model.setVisible(item, $0) }))
-                    .toggleStyle(.checkbox).labelsHidden()
-            } else if item.state != nil {
-                if item.id == "awake" { awakeMenu }
-                Toggle("", isOn: Binding(get: { model.states[item.id] ?? false }, set: { model.apply(item, $0) }))
-                    .toggleStyle(.switch).controlSize(.small).labelsHidden()
-            } else {
-                Button("Executar") { model.apply(item, true) }.controlSize(.small)
-            }
-        }
-        .frame(height: 30)
-    }
-
-    var awakeMenu: some View {
-        Menu {
-            Button("30 minutos") { model.keepAwake(minutes: 30) }
-            Button("1 hora") { model.keepAwake(minutes: 60) }
-            Button("2 horas") { model.keepAwake(minutes: 120) }
-            Button("Até desligar") { model.keepAwake(minutes: 0) }
-        } label: {
-            Text(model.awakeUntil.map { "até \($0.formatted(date: .omitted, time: .shortened))" } ?? "Duração")
-                .font(.caption)
-        }
-        .menuStyle(.borderlessButton).fixedSize()
-    }
-}
-
-struct ClipboardView: View {
-    @ObservedObject var model: Model
-    @ObservedObject var clipboard: ClipboardHistory
-
-    func matching(_ list: [String]) -> [String] {
-        model.search.isEmpty ? list : list.filter { $0.localizedCaseInsensitiveContains(model.search) }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Guardar o que copio", isOn: $clipboard.enabled)
-            TextField("Procurar", text: $model.search).textFieldStyle(.roundedBorder)
-            let pinned = matching(clipboard.pinned), recent = matching(clipboard.entries)
-            if pinned.isEmpty && recent.isEmpty {
-                Text(!model.search.isEmpty ? "Nada encontrado." : clipboard.enabled ? "Copia um texto e ele aparece aqui." : "O histórico está desligado.")
-                    .font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, minHeight: 280)
-            } else {
-                ScrollView {
-                    VStack(spacing: 4) {
-                        ForEach(pinned, id: \.self) { entry($0, pinned: true) }
-                        ForEach(recent, id: \.self) { entry($0, pinned: false) }
-                    }
-                }
-                .frame(height: 280)
-            }
-            HStack {
-                Text("Só os fixados ficam gravados no Mac.").font(.caption).foregroundColor(.secondary)
-                Spacer()
-                Button("Limpar") { clipboard.clear() }.controlSize(.small).disabled(clipboard.entries.isEmpty)
-            }
-        }
-    }
-
-    func entry(_ text: String, pinned: Bool) -> some View {
-        HStack(spacing: 6) {
-            Button {
-                clipboard.copy(text)
-                NotificationCenter.default.post(name: .closePanel, object: nil)
-            } label: {
-                Text(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button { pinned ? clipboard.unpin(text) : clipboard.pin(text) } label: {
-                Image(systemName: pinned ? "pin.fill" : "pin").foregroundColor(pinned ? .accentColor : .secondary)
-            }
-            .buttonStyle(.plain)
-            .help(pinned ? "Desafixar" : "Fixar (fica gravado no Mac)")
-        }
-        .padding(6)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(pinned ? 0.12 : 0.07)))
-        .contextMenu { if !pinned { Button("Tirar da lista") { clipboard.remove(text) } } }
-    }
-}
-
-struct MonitorView: View {
-    @ObservedObject var model: Model
-    @ObservedObject var monitor: Monitor
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            bar("cpu", "Processador", "\(Int((monitor.cpu * 100).rounded()))%", monitor.cpu)
-            bar("memorychip", "Memória", monitor.memoryText, monitor.memory)
-            bar("internaldrive", "Disco", monitor.diskText, monitor.disk)
-            line("network", "Rede", "↓ \(speed(monitor.down))   ↑ \(speed(monitor.up))")
-            if let level = monitor.battery {
-                line(monitor.charging ? "battery.100percent.bolt" : "battery.75percent", "Bateria", "\(level)%" + (monitor.charging ? " · ligado à corrente" : ""))
-            }
-            Picker("Na barra de menus", selection: $model.barMetric) {
-                Text("Só o ícone").tag("nada")
-                Text("Processador").tag("cpu")
-                Text("Memória").tag("memoria")
-            }
-            .padding(.top, 4)
-        }
-    }
-
-    func line(_ icon: String, _ title: String, _ value: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22)
-            Text(title)
-            Spacer()
-            Text(value).monospacedDigit().foregroundColor(.secondary)
-        }
-    }
-
-    func bar(_ icon: String, _ title: String, _ value: String, _ fraction: Double) -> some View {
-        VStack(spacing: 3) {
-            line(icon, title, value)
-            ProgressView(value: min(1, max(0, fraction))).padding(.leading, 32)
-        }
-    }
-}
-
 /// O interruptor do logótipo, em versão de uma só cor: o macOS adapta-o à barra clara ou escura.
 func menuBarIcon(micOff: Bool = false) -> NSImage {
     let image = NSImage(size: NSSize(width: 24, height: 14), flipped: false) { _ in
@@ -296,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func tick() {
         let wanted = model.barMetric != "nada" || (popover.isShown && model.tab == 2)
         if wanted { model.monitor.read() }
+        Switcher.shared.update()   // apanha a permissão assim que a deres
         updateBar()
     }
 
@@ -349,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         model.reload()
         model.clipboard.start()
+        Switcher.shared.start()
         Shortcuts.register(panel: { [weak self] in self?.toggle() }, mic: { [weak self] in self?.toggleMic() },
                            copied: { [weak self] in self?.showCopied() })
         NotificationCenter.default.addObserver(forName: .notice, object: nil, queue: .main) { [weak self] n in
@@ -417,6 +243,27 @@ func selfCheck(_ path: String) {
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
 }
 
+func shootSwitcher(_ folder: String) {
+    let switcher = Switcher()
+    let names = [("Finder", "Transferências"), ("Safari", "Notícias de hoje"), ("Notas", "Lista de compras"), ("Música", "Música"), ("Calendário", "Calendário"), ("Terminal", "zsh"), ("Mail", "Caixa de entrada"), ("Mapas", "Mapas")]
+    switcher.shown = names.enumerated().map { i, n in
+        Entry(id: "\(i)", kind: i == 7 ? .closed : .window, app: n.0, title: n.1, icon: NSImage(named: NSImage.applicationIconName))
+    }
+    switcher.selection = 1
+    for grid in [false, true] {
+        switcher.grid = grid
+        let view = NSHostingView(rootView: SwitcherView(switcher: switcher).background(Color(nsColor: .windowBackgroundColor)))
+        view.frame = NSRect(origin: .zero, size: SwitcherView.size(count: names.count, grid: grid, searching: false))
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + (grid ? "/grelha.png" : "/lista.png")))
+    }
+    UserDefaults.standard.removeObject(forKey: "switcherGrid")
+}
+
 /// Verifica o histórico numa área de transferência à parte (não toca na tua) e as leituras do sistema.
 func runTests() -> Bool {
     let board = NSPasteboard.withUniqueName()
@@ -478,6 +325,8 @@ func runTests() -> Bool {
     _ = KeepAwake.shared.set(false)
     checks.append(("temporizador liga e desliga", timed && !KeepAwake.shared.active && KeepAwake.shared.until == nil))
     print(String(format: "cpu %.0f%% · memória %@ · %@", monitor.cpu * 100, monitor.memoryText, monitor.diskText))
+    checks += testSwitcher()
+    checks.append(("cor em hexadecimal", hexColor(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000"))
     for (name, ok) in checks { print(ok ? "ok    " : "FALHA ", name) }
     return checks.allSatisfy { $0.1 }
 }
@@ -494,9 +343,37 @@ struct Main {
             try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--switcher-shot"), CommandLine.arguments.count > i + 1 {
+            _ = NSApplication.shared
+            shootSwitcher(CommandLine.arguments[i + 1])
+            return
+        }
         if CommandLine.arguments.contains("--test") { _ = NSApplication.shared; exit(runTests() ? 0 : 1) }
         if let i = CommandLine.arguments.firstIndex(of: "--check"), CommandLine.arguments.count > i + 1 {
             selfCheck(CommandLine.arguments[i + 1])
+            return
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--report"), CommandLine.arguments.count > i + 1 {
+            _ = NSApplication.shared
+            try? Switcher().report().write(toFile: CommandLine.arguments[i + 1], atomically: true, encoding: .utf8)
+            return
+        }
+        // Abre o separador Janelas numa janela normal, para o experimentar (o painel da barra não se deixa capturar). Fecha sozinho.
+        if CommandLine.arguments.contains("--demo") {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.regular)
+            let model = Model()
+            let args = CommandLine.arguments
+            model.tab = args.firstIndex(of: "--tab").flatMap { args.count > $0 + 1 ? Int(args[$0 + 1]) : nil } ?? 0
+            model.reload()
+            model.monitor.read()
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in model.monitor.read() }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: Panel(model: model)))
+            window.title = "Comuta (teste)"
+            window.isReleasedWhenClosed = false
+            window.makeKeyAndOrderFront(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) { app.terminate(nil) }
+            app.run()
             return
         }
         let app = NSApplication.shared

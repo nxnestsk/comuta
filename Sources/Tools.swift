@@ -101,3 +101,24 @@ func ejectAll() -> String? {
     notify("Há discos em uso")
     return "Não foi possível ejetar: \(failed.joined(separator: ", ")). Fecha os ficheiros abertos."
 }
+
+// MARK: cor do ecrã
+
+func hexColor(_ color: NSColor) -> String? {
+    guard let c = color.usingColorSpace(.sRGB) else { return nil }
+    func byte(_ v: CGFloat) -> Int { Int((min(1, max(0, v)) * 255).rounded()) }
+    return String(format: "#%02X%02X%02X", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+}
+
+/// Conta-gotas do macOS: a cor escolhida fica copiada. Esc cancela.
+func pickColor() {
+    DispatchQueue.main.async {
+        NotificationCenter.default.post(name: .closePanel, object: nil)
+        NSColorSampler().show { color in
+            guard let color, let hex = hexColor(color) else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(hex, forType: .string)
+            notify("\(hex) copiado")
+        }
+    }
+}

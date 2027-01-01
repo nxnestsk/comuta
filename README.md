@@ -6,7 +6,7 @@
 
 Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que normalmente obriga a ir às Definições ou ao Terminal. É uma alternativa pessoal, gratuita e personalizável a aplicações deste género.
 
-<img src="assets/painel.png" alt="Painel da Comuta com a lista de interruptores" width="340">
+<img src="assets/painel.png" alt="Painel da Comuta com os interruptores em cartões e as ações em grelha" width="340">
 
 ## Funcionalidades
 
@@ -20,12 +20,31 @@ Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que 
 | Mostrar ficheiros ocultos | Interruptor | Mostra os ficheiros ocultos no Finder | `defaults` + reinício do Finder |
 | Capturar uma área ou janela | Botão | Copia a captura para a área de transferência | `screencapture` |
 | Copiar texto de uma imagem | Botão | Selecionas uma área do ecrã e o texto fica copiado | Vision, no próprio Mac |
+| Tirar uma cor do ecrã | Botão | Copia o código da cor (`#RRGGBB`) | `NSColorSampler` |
+| Esconder todas as apps | Botão | Limpa o ecrã de janelas | AppKit |
 | Retirar a formatação copiada | Botão | Deixa só o texto simples | AppKit |
 | Ejetar discos externos | Botão | Ejeta discos externos e imagens de disco | AppKit |
 | Proteção de ecrã | Botão | Inicia a proteção de ecrã | `ScreenSaverEngine` |
 | Desligar o ecrã | Botão | Apaga o ecrã | `pmset displaysleepnow` |
 | Limpar o ecrã | Botão | Ecrã preto para limpar; sai com um clique ou Esc | Janela AppKit |
 | Esvaziar o lixo | Botão | Apaga definitivamente, depois de confirmar | AppleScript (Finder) |
+
+### Alternador de janelas
+
+No separador **Janelas**, **Substituir o ⌘Tab** troca o alternador do macOS por um próprio: a lista mostra cada janela e a grelha um ícone por app. Vem desligado e precisa da permissão de **Acessibilidade**.
+
+| Tecla (com o alternador aberto) | O que faz |
+|---|---|
+| ⌘Tab / ⇧⌘Tab | Avança ou recua, pela ordem de uso. Largar o ⌘ troca |
+| ⌘\` ou ⌘< | Só as janelas da app à frente |
+| F ou / | Procura nas janelas e abre qualquer app instalada |
+| Outra letra | Salta para a app começada por essa letra |
+| W · M · H | Fechar, minimizar, esconder |
+| Q · ⌥Q | Sair · forçar a saída |
+| ⌃⌘ setas | Metade esquerda ou direita, ecrã inteiro, centrar |
+| Esc | Cancelar |
+
+Também mostra as apps fechadas há pouco. Não tem miniaturas, separadores de browser nem gestos do trackpad, e janelas noutros espaços podem aparecer só como a app.
 
 ### Área de transferência
 
@@ -68,6 +87,8 @@ Para atualizar: **Sair** na app, `git pull`, `./build.sh` e copiar de novo para 
 
 ## Utilização e personalização
 
+Para escolher quanto tempo o Mac fica acordado, clica com o botão direito em **Acordado**.
+
 No painel, **Personalizar** permite:
 
 - escolher que linhas aparecem;
@@ -108,17 +129,21 @@ Na primeira utilização do modo escuro, da Dock ou do lixo, o macOS pede autori
 
 As capturas pedem a autorização **Gravação de Ecrã** na primeira utilização.
 
+O alternador precisa de **Acessibilidade** para ouvir o ⌘Tab e mexer nas janelas. Não grava nem envia o que escreves.
+
 A app não faz pedidos de rede nem recolhe dados. Os comandos personalizados fazem o que tu lhes pedires.
 
 ## Estrutura
 
 ```
-Sources/App.swift        painel, barra de menus e preferências
+Sources/App.swift        barra de menus e preferências
+Sources/Views.swift      painel
 Sources/Switches.swift   interruptores incluídos e personalizados
 Sources/Clipboard.swift  histórico da área de transferência
 Sources/Monitor.swift    leituras do sistema
 Sources/Tools.swift      microfone, texto de imagens, formatação e discos
 Sources/Shortcuts.swift  atalhos de teclado
+Sources/Switcher*.swift  alternador de janelas
 build.sh                 compila e cria Comuta.app
 Package.swift            para abrir o projeto no Xcode
 assets/                  capturas de ecrã
@@ -156,9 +181,9 @@ gh repo create NOME --public --source=. --push
 
 ## Limites
 
-- Testada em macOS 26 com Apple Silicon. Os interruptores e as capturas ainda não foram verificados um a um.
-- Não inclui AirPods, Não Incomodar, Night Shift, bloqueio de teclado nem atalhos de teclado.
-- `./Comuta.app/Contents/MacOS/Comuta --test` verifica o histórico, as leituras e o temporizador.
+- Testada em macOS 26 com Apple Silicon. Os interruptores e as ações ainda não foram verificados um a um.
+- Não inclui AirPods, Não Incomodar, Night Shift nem bloqueio de teclado, e os atalhos não são configuráveis.
+- `./Comuta.app/Contents/MacOS/Comuta --test` verifica o histórico, as leituras, o temporizador e a lógica do alternador.
 
 ## Desinstalar
 
