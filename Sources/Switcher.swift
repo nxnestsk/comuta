@@ -67,8 +67,13 @@ final class Switcher: ObservableObject {
 
     private func used(_ pid: pid_t) { recent = [pid] + recent.filter { $0 != pid } }
 
+    private var frozen = false
+    /// Só para desenhar as capturas: mostra o estado ativo sem tocar no teclado.
+    func pretendRunning() { frozen = true; running = true }
+
     /// Liga ou desliga a escuta do teclado conforme a opção e a permissão.
     func update() {
+        guard !frozen else { return }
         let wanted = enabled && AXIsProcessTrusted()
         if wanted && tap == nil {
             let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue)

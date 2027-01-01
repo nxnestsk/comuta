@@ -205,6 +205,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Para as capturas: desenha os controlos como numa janela ativa (com a cor de destaque).
+final class ActiveWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
 /// Verificação só de leitura: mostra o estado atual e desenha o painel num PNG. Não altera nada.
 func selfCheck(_ path: String) {
     _ = NSApplication.shared
@@ -231,13 +237,19 @@ func selfCheck(_ path: String) {
         model.monitor.read()
         Thread.sleep(forTimeInterval: 1)
         model.monitor.read()
+        if model.tab == 3 { Switcher.shared.pretendRunning() }
     }
-    let view = NSHostingView(rootView: Panel(model: model).background(Color(nsColor: .windowBackgroundColor)))
+    let view = NSHostingView(rootView: Panel(model: model).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
     view.frame = NSRect(origin: .zero, size: view.fittingSize)
-    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    let window = ActiveWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.backgroundColor = .windowBackgroundColor
     window.contentView = view
-    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    // A janela aparece por um instante: só assim os interruptores saem com a cor de destaque.
+    NSApp.setActivationPolicy(.accessory)
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.8))
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
     view.cacheDisplay(in: view.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
@@ -245,9 +257,14 @@ func selfCheck(_ path: String) {
 
 func shootSwitcher(_ folder: String) {
     let switcher = Switcher()
-    let names = [("Finder", "Transferências"), ("Safari", "Notícias de hoje"), ("Notas", "Lista de compras"), ("Música", "Música"), ("Calendário", "Calendário"), ("Terminal", "zsh"), ("Mail", "Caixa de entrada"), ("Mapas", "Mapas")]
+    let saved = UserDefaults.standard.object(forKey: "switcherGrid")   // a tua escolha fica como estava
+    let system = "/System/Applications/"
+    let names = [("Finder", "Transferências", "/System/Library/CoreServices/Finder.app"), ("Safari", "Notícias de hoje", "/Applications/Safari.app"),
+                 ("Notas", "Lista de compras", system + "Notes.app"), ("Música", "Música", system + "Music.app"),
+                 ("Calendário", "Calendário", system + "Calendar.app"), ("Terminal", "zsh", system + "Utilities/Terminal.app"),
+                 ("Mail", "Caixa de entrada", system + "Mail.app"), ("Mapas", "Mapas", system + "Maps.app")]
     switcher.shown = names.enumerated().map { i, n in
-        Entry(id: "\(i)", kind: i == 7 ? .closed : .window, app: n.0, title: n.1, icon: NSImage(named: NSImage.applicationIconName))
+        Entry(id: "\(i)", kind: i == 7 ? .closed : .window, app: n.0, title: n.1, icon: NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: n.2).resolvingSymlinksInPath().path))
     }
     switcher.selection = 1
     for grid in [false, true] {
@@ -261,7 +278,7 @@ func shootSwitcher(_ folder: String) {
         view.cacheDisplay(in: view.bounds, to: rep)
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + (grid ? "/grelha.png" : "/lista.png")))
     }
-    UserDefaults.standard.removeObject(forKey: "switcherGrid")
+    UserDefaults.standard.set(saved, forKey: "switcherGrid")
 }
 
 /// Verifica o histórico numa área de transferência à parte (não toca na tua) e as leituras do sistema.

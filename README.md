@@ -4,11 +4,29 @@
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Sem dependências](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-green)
 
-Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que normalmente obriga a ir às Definições ou ao Terminal. É uma alternativa pessoal, gratuita e personalizável a aplicações deste género.
+Interruptores rápidos e um alternador de janelas na barra de menus do Mac, para mudar com um clique o que normalmente obriga a ir às Definições ou ao Terminal. É uma alternativa pessoal, gratuita e personalizável a aplicações deste género.
 
 <img src="assets/painel.png" alt="Painel da Comuta com os interruptores em cartões e as ações em grelha" width="340">
 
-## Funcionalidades
+## O painel
+
+Quatro separadores:
+
+| **Janelas** | **Copiados** | **Sistema** |
+|:---:|:---:|:---:|
+| <img src="assets/janelas.png" alt="Separador Janelas: substituir o ⌘Tab, lista ou grelha" width="250"> | <img src="assets/copiados.png" alt="Separador Copiados: textos fixados e recentes" width="250"> | <img src="assets/sistema.png" alt="Separador Sistema: processador, memória, disco, bateria e rede" width="250"> |
+
+## Alternador de janelas
+
+**Lista**, uma linha por janela:
+
+<img src="assets/alternador-lista.png" alt="Alternador em lista, com uma linha por janela" width="520">
+
+**Grelha**, um ícone por app:
+
+<img src="assets/alternador-grelha.png" alt="Alternador em grelha, com um ícone por app" width="648">
+
+## Controlos
 
 | Nome | Tipo | O que faz | Como |
 |---|---|---|---|
@@ -29,7 +47,7 @@ Interruptores rápidos na barra de menus do Mac, para mudar com um clique o que 
 | Limpar o ecrã | Botão | Ecrã preto para limpar; sai com um clique ou Esc | Janela AppKit |
 | Esvaziar o lixo | Botão | Apaga definitivamente, depois de confirmar | AppleScript (Finder) |
 
-### Alternador de janelas
+### Teclas do alternador
 
 No separador **Janelas**, **Substituir o ⌘Tab** troca o alternador do macOS por um próprio: a lista mostra cada janela e a grelha um ícone por app. Vem desligado e precisa da permissão de **Acessibilidade**.
 
